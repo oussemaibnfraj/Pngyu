@@ -33,7 +33,7 @@ try {
     # Build
     Write-Host ""
     Write-Host "Building..." -ForegroundColor Cyan
-    cmake --build . --config $BuildType
+    cmake --build . --config $BuildType --parallel
     
     if ($LASTEXITCODE -ne 0) {
         throw "Build failed"

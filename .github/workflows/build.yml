@@ -8,7 +8,9 @@ on:
 
 jobs:
   build-macos:
+    if: startsWith(github.ref, 'refs/tags/')
     runs-on: macos-latest
+    timeout-minutes: 20
     
     steps:
     - name: Checkout code
@@ -45,6 +47,7 @@ jobs:
         
   build-windows:
     runs-on: windows-latest
+    timeout-minutes: 15
     
     steps:
     - name: Checkout code
@@ -57,15 +60,12 @@ jobs:
         host: 'windows'
         target: 'desktop'
         arch: 'win64_msvc2022_64'
-        
-    - name: Install CMake
-      uses: jwlawson/actions-setup-cmake@v2
-      with:
-        cmake-version: 'latest'
+        cache: true
         
     - name: Build
       shell: powershell
       run: |
+        cmake --version
         .\scripts\build_win.ps1
         
     - name: Deploy
