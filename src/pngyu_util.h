@@ -2,12 +2,14 @@
 #define PNGYU_UTIL_H
 
 #include <QApplication>
+#include <QBuffer>
 #include <QByteArray>
 #include <QCursor>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QIcon>
+#include <QImage>
 #include <QImageReader>
 #include <QProcess>
 #include <QRegularExpression>
@@ -61,6 +63,43 @@ inline bool has_png_extention(const QFileInfo& file) {
   return file.suffix().compare("png", Qt::CaseInsensitive) == 0;
 }
 
+inline bool has_jpg_extension(const QFileInfo& file) {
+  const QString suffix = file.suffix();
+  return suffix.compare("jpg", Qt::CaseInsensitive) == 0 ||
+         suffix.compare("jpeg", Qt::CaseInsensitive) == 0;
+}
+
+inline bool is_supported_image_extension(const QFileInfo& file) {
+  return has_png_extention(file) || has_jpg_extension(file);
+}
+
+inline QByteArray load_image_as_png_bytearray(const QString& filename,
+                                              QString* error_message = nullptr) {
+  if (!has_jpg_extension(QFileInfo(filename))) {
+    return png_file_to_bytearray(filename);
+  }
+
+  QImageReader image_reader(filename);
+  image_reader.setAutoTransform(true);
+  const QImage image = image_reader.read();
+  if (image.isNull()) {
+    if (error_message) {
+      *error_message = image_reader.errorString();
+    }
+    return QByteArray();
+  }
+
+  QByteArray png_data;
+  QBuffer buffer(&png_data);
+  if (!buffer.open(QIODevice::WriteOnly) || !image.save(&buffer, "PNG")) {
+    if (error_message) {
+      *error_message = QStringLiteral("Failed to convert JPEG to PNG.");
+    }
+    return QByteArray();
+  }
+  return png_data;
+}
+
 inline bool can_read_png_file(const QFileInfo& file) {
   QImageReader image_reader(file.absoluteFilePath(), "png");
   return image_reader.canRead();
@@ -68,7 +107,11 @@ inline bool can_read_png_file(const QFileInfo& file) {
 
 inline QImage read_thumbnail_image(const QString& filename, const int size) {
   QImageReader image_reader(filename);
+  image_reader.setAutoTransform(true);
   const QSize& origin_size = image_reader.size();
+  if (origin_size.isEmpty()) {
+    return QImage();
+  }
   const double scale = static_cast<double>(size) /
                        std::max(origin_size.width(), origin_size.height());
   const QSize dst_size(static_cast<int>(scale * origin_size.width()),

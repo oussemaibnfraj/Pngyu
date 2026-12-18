@@ -2,6 +2,7 @@
 
 #include <QDebug>
 #include <QFile>
+#include <QImageReader>
 #include <QPalette>
 
 #include "pngyu_util.h"
@@ -113,7 +114,9 @@ void PngyuPreviewWindow::set_current_preview_image(const QImage& image) {
 }
 
 void PngyuPreviewWindow::load_png_file() {
-  m_src_image = QImage(m_png_filename);
+  QImageReader image_reader(m_png_filename);
+  image_reader.setAutoTransform(true);
+  m_src_image = image_reader.read();
   m_is_image_loaded = true;
 }
 
@@ -138,9 +141,19 @@ void PngyuPreviewWindow::execute_compress_start() {
     return;
   }
 
+  QString load_error;
+  const QByteArray src_png_data =
+      pngyu::util::load_image_as_png_bytearray(m_png_filename, &load_error);
+  if (src_png_data.isEmpty()) {
+    set_compress_result_failed(
+        tr("Error: %1")
+            .arg(load_error.isEmpty() ? tr("Failed to load image.")
+                                      : load_error));
+    return;
+  }
+
   m_execute_compress_thread.set_pngquant_option(m_pngquant_option);
-  m_execute_compress_thread.set_original_png_data(
-      pngyu::util::png_file_to_bytearray(m_png_filename));
+  m_execute_compress_thread.set_original_png_data(src_png_data);
   m_execute_compress_thread.start();
 
   ui->spinner->setVisible(true);

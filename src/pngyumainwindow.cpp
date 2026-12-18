@@ -429,7 +429,16 @@ QString PngyuMainWindow::make_output_file_path_string(
   const pngyu::OutputOptionMode& output_option_mode =
       current_output_option_mode();
 
+  const bool is_jpg = pngyu::util::has_jpg_extension(input_file_info);
+
   if (output_option_mode == pngyu::OUTPUT_OPTION_OVERWITE_ORIGINAL) {
+    if (is_jpg) {
+      QString output_dir_path = input_file_info.absolutePath();
+      if (!QFileInfo(output_dir_path).isRoot()) {
+        output_dir_path += "/";
+      }
+      return output_dir_path + input_file_info.completeBaseName() + ".png";
+    }
     return input_file_info.absoluteFilePath();
   } else if (output_option_mode == pngyu::OUTPUT_OPTION_CUSTOM) {
     QString output_dir_path;
@@ -457,13 +466,18 @@ QString PngyuMainWindow::make_output_file_path_string(
       const pngyu::OutputFinenameMode output_filename_mode =
           current_output_filename_mode();
       if (output_filename_mode == pngyu::OUTPUT_FILE_SAME_AS_ORIGINAL) {
-        output_file_name = input_file_info.fileName();
+        output_file_name = is_jpg
+                               ? (input_file_info.completeBaseName() + ".png")
+                               : input_file_info.fileName();
       } else if (output_filename_mode == pngyu::OUTPUT_FILE_CUSTOM) {
         const QString& prefix = output_filename_prefix();
         const QString& suffix = output_filename_suffix();
 
         const QString& base_name = input_file_info.completeBaseName();
         output_file_name = prefix + base_name + suffix;
+        if (is_jpg && !output_file_name.endsWith(".png", Qt::CaseInsensitive)) {
+          output_file_name += ".png";
+        }
       } else {
         return QString();
       }
@@ -1115,10 +1129,11 @@ void PngyuMainWindow::append_file_info_recursive(
   if (m_stop_request) {
     return;
   }
-  if (file_info
-          .isFile()) {  // if file_info is file, png check and add to file_list
-    const bool is_png = pngyu::util::has_png_extention(file_info);
-    if (is_png && !m_file_list.contains(file_info)) {
+  if (file_info.isFile()) {  // if file_info is file, image check and add to
+                             // file_list
+    const bool is_supported =
+        pngyu::util::is_supported_image_extension(file_info);
+    if (is_supported && !m_file_list.contains(file_info)) {
       m_file_list.push_back(file_info);
     }
   } else if (file_info.isDir()) {  // if file_info is dir, call this function
@@ -1336,7 +1351,9 @@ void PngyuMainWindow::preview_window_closed() {
 
 void PngyuMainWindow::add_file_button_pushed() {
   const QStringList filepath_list = QFileDialog::getOpenFileNames(
-      this, QString(), QDir::homePath(), "PNG file (*.png);;");
+      this, QString(), QDir::homePath(),
+      "Image files (*.png *.jpg *.jpeg);;PNG file (*.png);;JPEG file (*.jpg "
+      "*.jpeg);;");
 
   if (filepath_list.empty()) {
     return;

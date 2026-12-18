@@ -31,8 +31,13 @@ pngyu::CompressResult ExecuteCompressWorkerThread::execute_compress(
           .arg(tr("Output file already exists.") + " " + (dst_path));
     }
 
-    const QByteArray& src_png_data =
-        pngyu::util::png_file_to_bytearray(src_path);
+    QString load_error;
+    const QByteArray src_png_data =
+        pngyu::util::load_image_as_png_bytearray(src_path, &load_error);
+    if (src_png_data.isEmpty()) {
+      throw tr("Error: %1")
+          .arg(load_error.isEmpty() ? tr("Failed to load image.") : load_error);
+    }
 
     // init compress thred instance,
     // compress process will execute in other thread via this instance.
